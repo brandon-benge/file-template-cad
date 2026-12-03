@@ -41,7 +41,8 @@ moved to `python-cad-tools==0.1.30` (viewer realistic-image button with a scene 
 materials inventory and layered wall builder; same dependencies) the same way. On 2026-11-17 all four moved to `python-cad-tools==0.1.32` (the viewer names a board's sides by size, so a joist's thickness is no longer labeled Length (python-cad-tools#11); same
 dependencies) the same way. On 2026-11-21 all four moved to `python-cad-tools==0.1.33` (python-cad-tools#13 lengths in feet, #14 loading overlay; same
 dependencies) the same way. On 2026-12-01 all four moved to `python-cad-tools==0.1.34` (viewer model snapshots for Hosted
-messages, makeitours#294; same dependencies) the same way. The matching sandbox
+messages, makeitours#294; same dependencies) the same way. On 2026-12-03 all four moved to `python-cad-tools==0.1.35`
+(exported bytes parsed once per process, python-cad-tools#21; same dependencies) the same way. The matching sandbox
 image must consume this released lock before hosted builds use it. To regenerate:
 export the image's versions (`docker run --platform linux/amd64 <image> pip
 list --format=freeze`, minus `pip`, `setuptools`, `wheel` and
