@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -58,10 +59,14 @@ def prepared_site(session_project, tmp_path_factory):
 def server_process(session_project, tmp_path_factory):
     dest = tmp_path_factory.mktemp("serve-site")
     prepare_site(session_project, dest)
+    # The server's stderr goes to a file, never an undrained pipe: a full pipe
+    # blocks the server's next write, and the file is kept for failure reports.
+    stderr_path = tmp_path_factory.mktemp("serve-log") / "serve-stderr.log"
+    stderr_file = stderr_path.open("w")
     proc = subprocess.Popen(
         [sys.executable, "-m", "python_cad_tools.cli", "serve", "--project-root", str(session_project), "--port", "0"],
         stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        stderr=stderr_file,
         text=True,
     )
     url = None
@@ -73,13 +78,18 @@ def server_process(session_project, tmp_path_factory):
             break
     if url is None:
         proc.terminate()
-        pytest.fail("Server did not emit READY line")
+        stderr_file.close()
+        pytest.fail(f"Server did not emit READY line. stderr: {stderr_path.read_text()[-2000:]}")
+    # Keep draining stdout so later output can never fill the pipe.
+    threading.Thread(target=proc.stdout.read, daemon=True).start()
+    proc.stderr_path = stderr_path  # type: ignore[attr-defined]
     yield proc, url
     proc.terminate()
     try:
         proc.wait(timeout=10)
     except subprocess.TimeoutExpired:
         proc.kill()
+    stderr_file.close()
 
 
 # ── 12.8.1 Site preparation ─────────────────────────────────────────────────
@@ -188,79 +198,120 @@ try:
 except ImportError:
     pass
 
+requires_playwright = pytest.mark.skipif(not playwright_available, reason="playwright not installed")
 
-@pytest.mark.skipif(not playwright_available, reason="playwright not installed")
-def test_playwright_console_no_errors(server_process) -> None:
+# Resolves to "loaded" once the viewer shows the model, or to "error" as soon as
+# the viewer shows its start-up error (a failed fetch, a bad GLB). Waiting only
+# for "loaded" turned every start-up error into a silent 30 s timeout
+# (file-template-cad#45).
+_MODEL_STATE = """() => {
+  const loaded = document.getElementById('model-loaded');
+  if (loaded && !loaded.hidden) return 'loaded';
+  if (document.getElementById('loading-overlay')?.classList.contains('is-error')) return 'error';
+  return false;
+}"""
+
+
+class _Viewer:
+    """One page of the served viewer that records what went wrong while loading."""
+
+    def __init__(self, browser, url: str, server) -> None:
+        self.context = browser.new_context()
+        self.page = self.context.new_page()
+        self.server = server
+        self.console_errors: list[str] = []
+        self.problems: list[str] = []
+        self.page.on("console", self._on_console)
+        self.page.on("pageerror", lambda error: self.problems.append(f"page error: {error}"))
+        self.page.on(
+            "requestfailed", lambda request: self.problems.append(f"request failed: {request.url} ({request.failure})")
+        )
+        self.page.goto(url, timeout=30000)
+
+    def _on_console(self, message) -> None:
+        if message.type == "error":
+            self.console_errors.append(message.text)
+            self.problems.append(f"console error: {message.text}")
+
+    def report(self, headline: str) -> str:
+        detail = self.page.evaluate(
+            "() => [document.getElementById('loading-title')?.textContent, "
+            "document.getElementById('loading-detail')?.textContent].filter(Boolean).join(': ')"
+        )
+        server_log = ""
+        stderr_path = getattr(self.server, "stderr_path", None)
+        if stderr_path is not None and stderr_path.exists():
+            server_log = stderr_path.read_text(errors="replace")[-2000:]
+        lines = [headline, f"viewer says: {detail or '(nothing)'}", *self.problems]
+        if self.server.poll() is not None:
+            lines.append(f"server exited with code {self.server.returncode}")
+        if server_log:
+            lines.append(f"server stderr:\n{server_log}")
+        return "\n".join(lines)
+
+    def wait_for_model(self) -> None:
+        from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+
+        try:
+            state = self.page.wait_for_function(_MODEL_STATE, timeout=30000).json_value()
+        except PlaywrightTimeoutError:
+            pytest.fail(self.report("Viewer did not finish loading the model within 30 s"))
+        if state != "loaded":
+            pytest.fail(self.report("Viewer could not start"))
+
+    def close(self) -> None:
+        self.context.close()
+
+
+@pytest.fixture(scope="module")
+def browser():
     from playwright.sync_api import sync_playwright
 
-    proc, url = server_process
     with sync_playwright() as p:
-        browser = p.chromium.launch()
-        page = browser.new_page()
-        console_errors = []
-        page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
-        page.goto(url, timeout=30000)
-        page.wait_for_selector("[data-testid=viewer-canvas]", timeout=30000)
-        assert len(console_errors) == 0, f"Console errors: {console_errors}"
-        browser.close()
+        launched = p.chromium.launch()
+        yield launched
+        launched.close()
 
 
-@pytest.mark.skipif(not playwright_available, reason="playwright not installed")
-def test_playwright_model_loaded_indicator(server_process) -> None:
-    from playwright.sync_api import sync_playwright
-
+@pytest.fixture
+def viewer(browser, server_process):
     proc, url = server_process
-    with sync_playwright() as p:
-        browser = p.chromium.launch()
-        page = browser.new_page()
-        page.goto(url, timeout=30000)
-        page.wait_for_function("!document.getElementById('model-loaded').hidden", timeout=30000)
-        browser.close()
+    opened = _Viewer(browser, url, proc)
+    yield opened
+    opened.close()
 
 
-@pytest.mark.skipif(not playwright_available, reason="playwright not installed")
-def test_playwright_properties_panel(server_process) -> None:
-    from playwright.sync_api import sync_playwright
-
-    proc, url = server_process
-    with sync_playwright() as p:
-        browser = p.chromium.launch()
-        page = browser.new_page()
-        page.goto(url, timeout=30000)
-        page.wait_for_function("!document.getElementById('model-loaded').hidden", timeout=30000)
-        element = page.wait_for_selector("[data-testid=selection-properties]", timeout=10000)
-        assert element is not None
-        browser.close()
+@requires_playwright
+def test_playwright_console_no_errors(viewer) -> None:
+    viewer.page.wait_for_selector("[data-testid=viewer-canvas]", timeout=30000)
+    viewer.wait_for_model()
+    assert not viewer.console_errors, viewer.report("Console errors while loading the viewer")
 
 
-@pytest.mark.skipif(not playwright_available, reason="playwright not installed")
-def test_playwright_units_switch(server_process) -> None:
-    from playwright.sync_api import sync_playwright
-
-    proc, url = server_process
-    with sync_playwright() as p:
-        browser = p.chromium.launch()
-        page = browser.new_page()
-        page.goto(url, timeout=30000)
-        page.wait_for_function("!document.getElementById('model-loaded').hidden", timeout=30000)
-        unit_control = page.wait_for_selector('[aria-label="Measurement units"]', timeout=10000)
-        assert unit_control is not None
-        browser.close()
+@requires_playwright
+def test_playwright_model_loaded_indicator(viewer) -> None:
+    viewer.wait_for_model()
 
 
-@pytest.mark.skipif(not playwright_available, reason="playwright not installed")
-def test_playwright_design_build_hash(server_process) -> None:
-    from playwright.sync_api import sync_playwright
+@requires_playwright
+def test_playwright_properties_panel(viewer) -> None:
+    viewer.wait_for_model()
+    element = viewer.page.wait_for_selector("[data-testid=selection-properties]", timeout=10000)
+    assert element is not None
 
-    proc, url = server_process
-    with sync_playwright() as p:
-        browser = p.chromium.launch()
-        page = browser.new_page()
-        page.goto(url, timeout=30000)
-        page.wait_for_function("!document.getElementById('model-loaded').hidden", timeout=30000)
-        hash_text = page.wait_for_function(
-            "document.getElementById('design-build-hash')?.textContent?.trim() || ''",
-            timeout=10000,
-        ).json_value()
-        assert hash_text and len(hash_text.strip()) == 64
-        browser.close()
+
+@requires_playwright
+def test_playwright_units_switch(viewer) -> None:
+    viewer.wait_for_model()
+    unit_control = viewer.page.wait_for_selector('[aria-label="Measurement units"]', timeout=10000)
+    assert unit_control is not None
+
+
+@requires_playwright
+def test_playwright_design_build_hash(viewer) -> None:
+    viewer.wait_for_model()
+    hash_text = viewer.page.wait_for_function(
+        "document.getElementById('design-build-hash')?.textContent?.trim() || ''",
+        timeout=10000,
+    ).json_value()
+    assert hash_text and len(hash_text.strip()) == 64
