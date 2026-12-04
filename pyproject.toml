@@ -52,6 +52,7 @@ markers = [
   "integration: Artifact and export integration tests",
   "viewer: Viewer and local HTTP behavior tests",
   "e2e: End-to-end tests requiring external services, sockets, or browsers",
+  "release_gate_covered: Runs a command the MakeItOurs release gate already runs on the same project",
 ]
 
 [tool.mypy]

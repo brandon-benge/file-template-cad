@@ -26,6 +26,8 @@ def test_cli_build_from_path_with_spaces(cli_step_ifc_project, identity) -> None
     assert (cli_step_ifc_project / "generated" / "step" / f"{identity.stem}.step").is_file()
 
 
+#: The release gate runs this exact command on the project itself (makeitours-data-plane#746).
+@pytest.mark.release_gate_covered
 def test_cli_validate(copied_project) -> None:
     """CLI validate on a clean (never-built) project."""
     result = _cli("validate", cwd=copied_project)

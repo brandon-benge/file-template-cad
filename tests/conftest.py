@@ -115,6 +115,67 @@ class _CliBuild:
         return self.project
 
 
+# 2026-12-04 (makeitours-data-plane#746): the MakeItOurs release gate builds the project
+# itself (`python-cad build`) and, at the same time, a STEP+IFC build of a separate copy
+# through the CLI in a path with spaces. It then runs these tests with
+# `--prebuilt-full <project dir>` and `--prebuilt-step-ifc <copy dir>`, so the two shared builds
+# are those builds instead of two more. Each is copied into the fixture's usual place and
+# checked first: same source files (hashes in its build manifest), same formats, and every
+# artifact's bytes. The determinism test still compares two independent clean builds. Without
+# the options (local runs, CI, the coding sandbox) nothing changes.
+
+
+def pytest_addoption(parser: pytest.Parser) -> None:
+    group = parser.getgroup("prebuilt", "reuse builds a caller already made of this exact source")
+    group.addoption(
+        "--prebuilt-full",
+        dest="prebuilt_full",
+        default=None,
+        help="Project directory whose generated/ is a full default-format build of this source.",
+    )
+    group.addoption(
+        "--prebuilt-step-ifc",
+        dest="prebuilt_step_ifc",
+        default=None,
+        help="Project directory whose generated/ is a CLI step+ifc build of this source.",
+    )
+
+
+def _reuse_build(repo_root: Path, prebuilt: Path, dest: Path, *, full: bool) -> Any:
+    """Copy this project and the prebuilt `generated/` into `dest` and check that the build is
+    of this exact source, with the expected formats, and byte for byte what its manifest says.
+    Returns the build as a `BuildResult`."""
+    from python_cad_tools.artifacts import verify_build_output
+    from python_cad_tools.build import BuildResult
+    from python_cad_tools.project_config import load_project_config
+
+    if not dest.exists():
+        _copy_project(repo_root, dest)
+    source = prebuilt / "generated"
+    assert source.is_dir() and not source.is_symlink(), f"No prebuilt build at {source}"
+    if (dest / "generated").exists():
+        shutil.rmtree(dest / "generated")
+    shutil.copytree(source, dest / "generated", symlinks=True)
+    # Sources, inventory, sizes, SHA-256 and manifest hashes; the format parsers already ran on
+    # this output in the caller's own `python-cad verify` (and the tests below parse it again).
+    verification = verify_build_output(dest, parse_formats=False)
+    manifest = json.loads((dest / "generated" / "manifests" / "build-manifest.json").read_text(encoding="utf-8"))
+    formats = tuple(manifest["selected_formats"])
+    expected = tuple(load_project_config(dest).default_formats) if full else STEP_IFC
+    assert formats == expected, f"Prebuilt build has formats {formats}, expected {expected}"
+    return BuildResult(
+        project_root=dest,
+        output_root=dest / "generated",
+        formats=formats,
+        artifacts=verification.artifacts,
+        build_manifest=verification.build_manifest,
+        source_set_hash=manifest["source_set_hash"],
+        design_semantic_hash=manifest["design_semantic_hash"],
+        artifact_set_hash=verification.artifact_set_hash,
+        stable_artifact_set_hash=verification.stable_artifact_set_hash,
+    )
+
+
 #: 2026-11-06 (makeitours-data-plane#293): the test that first asks for a shared build carries
 #: that build's time, and with both builds running together it carries both. The default
 #: per-test limit (120 s, pyproject.toml) failed Benge's release check on a 2-vCPU staging
@@ -151,11 +212,16 @@ def full_build(request: pytest.FixtureRequest, repo_root: Path, tmp_path_factory
     """Every default format, built once through the API.
 
     When the session also uses the CLI build, that build is started first and runs
-    alongside this one.
+    alongside this one. With `--prebuilt-full`, a build the caller already made of this
+    exact source is reused instead (see `pytest_addoption`).
     """
     from python_cad_tools.build import BuildOptions, build_project
 
-    if _session_uses(request.session, "cli_step_ifc_project"):
+    prebuilt = request.config.getoption("prebuilt_full")
+    if prebuilt is not None:
+        dest = tmp_path_factory.mktemp("full_build") / "project"
+        return FullBuild(dest, _reuse_build(repo_root, Path(prebuilt), dest, full=True))
+    if _session_uses(request.session, "cli_step_ifc_project") and request.config.getoption("prebuilt_step_ifc") is None:
         cli = request.getfixturevalue("_cli_build")
         if cli.process is None and not cli.finished:
             cli.process = subprocess.Popen(
@@ -175,6 +241,11 @@ def cli_step_ifc_project(request: pytest.FixtureRequest, _cli_build: _CliBuild) 
     """Only step and ifc, built once through the CLI with repeated --format flags, in a path
     that contains spaces. Waits for the build `full_build` started (whichever a test asks
     for first, both run together), or builds it here when the session needs no full build."""
+    prebuilt = request.config.getoption("prebuilt_step_ifc")
+    if prebuilt is not None:
+        _reuse_build(request.getfixturevalue("repo_root"), Path(prebuilt), _cli_build.project, full=False)
+        _cli_build.finished = True
+        return _cli_build.project
     if _session_uses(request.session, "full_build"):
         request.getfixturevalue("full_build")
     return _cli_build.wait()
