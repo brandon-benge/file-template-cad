@@ -112,6 +112,8 @@ def test_build_full_default_formats(built_output) -> None:
         assert (built_output / fmt).exists(), f"Missing format directory: {fmt}"
 
 
+#: The release gate runs this exact command on the project itself (makeitours-data-plane#746).
+@pytest.mark.release_gate_covered
 def test_cli_verify(built_output) -> None:
     """CLI verify uses the module build's project root."""
     result = _cli("verify", cwd=built_output.parent)

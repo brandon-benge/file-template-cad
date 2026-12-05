@@ -44,7 +44,8 @@ dependencies) the same way. On 2026-12-01 all four moved to `python-cad-tools==0
 messages, makeitours#294; same dependencies) the same way. On 2026-12-03 all four moved to `python-cad-tools==0.1.35`
 (exported bytes parsed once per process, python-cad-tools#21; same dependencies) the same way. On 2026-12-04 all four moved to `python-cad-tools==0.1.36`
 (the viewer server holds a browser's burst in its listen queue; same dependencies) the same way. On 2026-12-04 all four moved to `python-cad-tools==0.1.37`
-(the Captured view sheet lists what to do first, python-cad-tools#24; same dependencies) the same way. The matching sandbox
+(the Captured view sheet lists what to do first, python-cad-tools#24; same dependencies) the same way. On 2026-12-05 all four moved to `python-cad-tools==0.1.38`
+(hash-only verify for prepare-site and per-format build timings, makeitours-data-plane#746; same dependencies) the same way. The matching sandbox
 image must consume this released lock before hosted builds use it. To regenerate:
 export the image's versions (`docker run --platform linux/amd64 <image> pip
 list --format=freeze`, minus `pip`, `setuptools`, `wheel` and
