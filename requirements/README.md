@@ -47,7 +47,8 @@ messages, makeitours#294; same dependencies) the same way. On 2026-12-03 all fou
 (the Captured view sheet lists what to do first, python-cad-tools#24; same dependencies) the same way. On 2026-12-05 all four moved to `python-cad-tools==0.1.38`
 (hash-only verify for prepare-site and per-format build timings, makeitours-data-plane#746; same dependencies) the same way. On 2026-12-05 all four moved to `python-cad-tools==0.1.39`
 (viewer compass and floating control pill, makeitours-data-plane#751; same dependencies) the same way. On 2026-12-07 all four moved to `python-cad-tools==0.1.40`
-(Properties name tags the element in the app's message and plain accessible names on the capture sheet, python-cad-tools#33 and #32; same dependencies) the same way. The matching sandbox
+(Properties name tags the element in the app's message and plain accessible names on the capture sheet, python-cad-tools#33 and #32; same dependencies) the same way. On 2026-12-08 all four moved to `python-cad-tools==0.1.41`
+(the snapshot step's Add to my message button has an explicit accessible name, python-cad-tools#32; same dependencies) the same way. The matching sandbox
 image must consume this released lock before hosted builds use it. To regenerate:
 export the image's versions (`docker run --platform linux/amd64 <image> pip
 list --format=freeze`, minus `pip`, `setuptools`, `wheel` and
