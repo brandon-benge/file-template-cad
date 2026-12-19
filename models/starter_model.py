@@ -25,6 +25,7 @@ from build123d import Cone, Location, Plane, Polyline, Sphere, extrude, make_fac
 from python_cad_tools.context import BuildContext
 from python_cad_tools.elements import DesignElement, DesignModel, Dimensions, IfcMapping, MaterialSpec, Placement
 from python_cad_tools.geometry import box, cylinder_between, prism_between, sloped_pool
+from python_cad_tools.materials import Bulk
 from python_cad_tools.units import FOOT, INCH, MM, Length, mm, to_mm
 
 import config as cfg
@@ -37,7 +38,8 @@ def build_model(context: BuildContext) -> DesignModel:
     appending them to ``elements`` before returning the model.  Each element
     should keep a stable semantic ``id`` across design revisions and should
     define its geometry together with matching ``Dimensions``, ``Placement``,
-    ``MaterialSpec``, and ``IfcMapping`` metadata.
+    ``MaterialSpec`` (built from a ``python_cad_tools.materials`` kind class), and
+    ``IfcMapping`` metadata.
 
     Recommended authoring flow for an LLM:
 
@@ -79,12 +81,10 @@ def build_model(context: BuildContext) -> DesignModel:
                 width_mm=starter_size_mm,
                 height_mm=starter_size_mm,
             ),
-            material=MaterialSpec(
-                id="template.material",
-                name="Starter Material",
-                category="template",
-                color_rgb=(0.65, 0.65, 0.65),
-            ),
+            # Name what a builder would buy (makeitours#374): use a kind class from
+            # python_cad_tools.materials (Lumber, Shape, Plate, Sheet, Bulk, Unit, WindowDoor,
+            # Plant, ...) rather than a generic "<Category> material" name.
+            material=Bulk("concrete", grade="3000 psi").spec("template", color_rgb=(0.65, 0.65, 0.65)),
             ifc_mapping=IfcMapping("IfcBuildingElementProxy", "ELEMENT"),
             properties={
                 "template_note": "Replace this element with project-specific geometry.",
