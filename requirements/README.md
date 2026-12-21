@@ -54,7 +54,8 @@ messages, makeitours#294; same dependencies) the same way. On 2026-12-03 all fou
 (download links carry the file's name, python-cad-tools#40; same dependencies) the same way. Later on 2026-12-10 all four moved to `python-cad-tools==0.1.45`
 (the viewer skips names while orbiting and panning; same dependencies) the same way. On 2026-12-17 all four moved to `python-cad-tools==0.1.47`
 (realistic image rows say where each material is, makeitours#370; same dependencies) the same way. On 2026-12-19 all four moved to `python-cad-tools==0.1.48`
-(structured materials with kind classes, makeitours#374; same dependencies) the same way. The matching sandbox
+(structured materials with kind classes, makeitours#374; same dependencies) the same way. On 2026-12-21 all four moved to `python-cad-tools==0.1.49`
+(the viewer groups build warnings and offers Fix with Sawyer, makeitours#378; same dependencies) the same way. The matching sandbox
 image must consume this released lock before hosted builds use it. To regenerate:
 export the image's versions (`docker run --platform linux/amd64 <image> pip
 list --format=freeze`, minus `pip`, `setuptools`, `wheel` and
