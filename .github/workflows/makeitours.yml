@@ -84,8 +84,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     container:
-      # makeitours-agentic v0.1.166. Updated only by a template commit.
-      image: ghcr.io/brandon-benge/makeitours-agentic-runner@sha256:1185c76af3409909d8c3a62df50a61468376a97e7d94ef3252d7c632cb47e229
+      # makeitours-agentic v0.1.177. Updated only by a template commit.
+      image: ghcr.io/brandon-benge/makeitours-agentic-runner@sha256:67b34c4e8e1cb131a0a2ead1dabef56c963564f52716481d58f7c3f25cd163c0
 
     steps:
       - name: Checkout repository
