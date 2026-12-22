@@ -951,9 +951,9 @@ pytest-xdist==3.8.0 \
     --hash=sha256:202ca578cfeb7370784a8c33d6d05bc6e13b4f25b5053c30a152269fd10f0b88 \
     --hash=sha256:7e578125ec9bc6050861aa93f2d59f1d8d085595d6551c2c90b6f4fad8d3a9f1
     # via file-template-cad (pyproject.toml)
-python-cad-tools==0.1.50 \
-    --hash=sha256:53af2a9009ace17101e8974781fefefadc2425ed3c71491627e4ff8b7184ca59 \
-    --hash=sha256:60b49478b36b5cf1a6051365091e9239dea2ab418ae224b654b5d94d466d37a3
+python-cad-tools==0.1.51 \
+    --hash=sha256:1cf465c83e83687c756e116477bf59062be5288d547500c4a80fd58f4de912ed \
+    --hash=sha256:6c06d9b86f8cccf03fc4c5a359a464a0456225f394766ce39ac774f371be43c9
     # via file-template-cad (pyproject.toml)
 python-dateutil==2.9.0.post0 \
     --hash=sha256:37dd54208da7e1cd875388217d5e00ebd4179249f90fb72437e91a35459a0ad3 \
