@@ -59,7 +59,8 @@ messages, makeitours#294; same dependencies) the same way. On 2026-12-03 all fou
 (Compare with a photo on the Captured view sheet, makeitours#381; same dependencies) the same way. On 2026-12-22 all four moved to `python-cad-tools==0.1.51`
 (the viewer's Reset view and Adjust compass controls have accessible names, python-cad-tools#42; same dependencies) the same way. Later on 2026-12-22 all four moved to `python-cad-tools==0.1.52`
 (Fit frames the whole model on portrait phone views, python-cad-tools#39; same dependencies) the same way. On 2026-12-23 all four moved to `python-cad-tools==0.1.53`
-(Compare with a photo stays listed in the viewer, greyed out with its reason, makeitours#381; same dependencies) the same way. The matching sandbox
+(Compare with a photo stays listed in the viewer, greyed out with its reason, makeitours#381; same dependencies) the same way. Later on 2026-12-23 all four moved to `python-cad-tools==0.1.54`
+(a compared view names the parts the picture is mostly of, makeitours#388; same dependencies) the same way. The matching sandbox
 image must consume this released lock before hosted builds use it. To regenerate:
 export the image's versions (`docker run --platform linux/amd64 <image> pip
 list --format=freeze`, minus `pip`, `setuptools`, `wheel` and
